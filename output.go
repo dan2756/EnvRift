@@ -67,7 +67,7 @@ func (p *printer) print(r *report) {
 	}
 	res := r.results[0]
 	if r.match() {
-		fmt.Fprintf(p.w, "%s and %s match (%d keys)\n", res.Reference.Name, res.Target.Name, res.Common)
+		fmt.Fprintf(p.w, "%s and %s match (%s)\n", res.Reference.Name, res.Target.Name, noun(res.Common, "key", "keys"))
 		return
 	}
 	ref, target := res.Reference.Name, res.Target.Name
@@ -99,7 +99,7 @@ func (p *printer) matrix(r *report) {
 		// --strict findings fail the run. Don't claim a match; the two-file
 		// output doesn't either.
 		if len(r.issues) == 0 {
-			fmt.Fprintf(p.w, "all %d files match (%d keys)\n", len(r.files), len(r.rows))
+			fmt.Fprintf(p.w, "all %d files match (%s)\n", len(r.files), noun(len(r.rows), "key", "keys"))
 			return
 		}
 		p.entries(issueEntries(r.issues))
@@ -151,7 +151,11 @@ func (p *printer) matrix(r *report) {
 			p.entries(es)
 		}
 	}
-	fmt.Fprintf(p.w, "\n%d of %d keys differ across %d files\n", len(bad), len(r.rows), len(r.files))
+	verb := "differ"
+	if len(bad) == 1 {
+		verb = "differs"
+	}
+	fmt.Fprintf(p.w, "\n%d of %s %s across %d files\n", len(bad), noun(len(r.rows), "key", "keys"), verb, len(r.files))
 }
 
 func issueEntries(issues []diff.Issue) []entry {
@@ -169,6 +173,14 @@ func issueEntries(issues []diff.Issue) []entry {
 		es = append(es, entry{'!', magenta, is.Key, fmt.Sprintf("%s in %s (%s)", problem, is.File, lineList(is.Lines))})
 	}
 	return es
+}
+
+// noun formats a count, as in "1 key" or "2 keys". Zero stays plural.
+func noun(n int, one, many string) string {
+	if n == 1 {
+		return "1 " + one
+	}
+	return strconv.Itoa(n) + " " + many
 }
 
 func lineList(lines []int) string {

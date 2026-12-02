@@ -196,6 +196,34 @@ func TestColor(t *testing.T) {
 	}
 }
 
+func TestSingularCounts(t *testing.T) {
+	setup(t, map[string]string{
+		"a.env":    "A=1\nB=1\n",
+		"b.env":    "A=1\n",
+		"c.env":    "A=1\nB=1\n",
+		"one.env":  "ONLY=1\n",
+		"one2.env": "ONLY=1\n",
+		"one3.env": "ONLY=1\n",
+		"gap.env":  "",
+	})
+	code, out, errOut := runCLI("one.env", "one2.env")
+	if code != 0 || out != "one.env and one2.env match (1 key)\n" {
+		t.Errorf("two files, one key: exit %d\nstdout: %q\nstderr: %s", code, out, errOut)
+	}
+	code, out, errOut = runCLI("one.env", "one2.env", "one3.env")
+	if code != 0 || out != "all 3 files match (1 key)\n" {
+		t.Errorf("three files, one key: exit %d\nstdout: %q\nstderr: %s", code, out, errOut)
+	}
+	code, out, errOut = runCLI("a.env", "b.env", "c.env")
+	if code != 1 || !strings.Contains(out, "1 of 2 keys differs across 3 files\n") {
+		t.Errorf("one differing key: exit %d\nstdout: %q\nstderr: %s", code, out, errOut)
+	}
+	code, out, errOut = runCLI("one.env", "gap.env", "one2.env")
+	if code != 1 || !strings.Contains(out, "1 of 1 key differs across 3 files\n") {
+		t.Errorf("only key differs: exit %d\nstdout: %q\nstderr: %s", code, out, errOut)
+	}
+}
+
 func TestRunMatrix(t *testing.T) {
 	setup(t, map[string]string{
 		".env":            "A=1\nB=2\nC=3\nD=4\n",

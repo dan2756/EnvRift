@@ -533,18 +533,6 @@ func isKeyChar(c byte) bool {
 
 func isDigit(c byte) bool { return '0' <= c && c <= '9' }
 
-func isVarName(s string) bool {
-	if s == "" {
-		return false
-	}
-	for i := 0; i < len(s); i++ {
-		if !isVarChar(s[i], i == 0) {
-			return false
-		}
-	}
-	return true
-}
-
 // isVarChar reports whether c can appear in a $VAR reference; digits are
 // not allowed first.
 func isVarChar(c byte, first bool) bool {

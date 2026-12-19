@@ -392,9 +392,13 @@ func (p *parser) expand(s string, quoted bool) (string, int, error) {
 	// The operator, if any, sits immediately after the name. A ":-" later
 	// on is part of the default (${VAR-a:-b} means the literal "a:-b"),
 	// and a '}' belongs to the default when it closes a nested ${...}.
+	// Names may contain '.', matching keys the parser already accepts.
+	// A '-' starts a default unless the whole ${...} text is a key that
+	// is already set, so ${dashed-key} reads that key instead of treating
+	// "key" as a default for "dashed".
 	body := s[2:]
 	i := 0
-	for i < len(body) && isVarChar(body[i], i == 0) {
+	for i < len(body) && isBracedVarChar(body[i], i == 0) {
 		i++
 	}
 	if i == 0 {
@@ -416,15 +420,48 @@ func (p *parser) expand(s string, quoted bool) (string, int, error) {
 	if op == "" && end != 0 {
 		return "", 0, p.errorf("invalid variable reference")
 	}
+	span := 2 + len(name) + len(op) + end + 1
+	if op == "-" {
+		// '-' is both the default operator and a legal key character.
+		// Prefer a key that is actually set: ${dashed-key} and
+		// ${dashed-key:-fallback} then name that key. ${FOO-BAR} stays a
+		// default when FOO-BAR is unset, including ${NOPE-a:-b}.
+		if v, n, ok, err := p.expandDashedKey(name, rest[:end], quoted, span); err != nil {
+			return "", 0, err
+		} else if ok {
+			return v, n, nil
+		}
+	}
 	v, found := p.lookup(name)
 	if (op == ":-" && v == "") || (op == "-" && !found) {
 		v, err := p.expandAll(rest[:end], quoted)
 		if err != nil {
 			return "", 0, err
 		}
-		return v, 2 + len(name) + len(op) + end + 1, nil
+		return v, span, nil
 	}
-	return v, 2 + len(name) + len(op) + end + 1, nil
+	return v, span, nil
+}
+
+// expandDashedKey reports whether ${name-def} should be read as a dashed
+// key. ok is false when the caller should keep the default interpretation.
+func (p *parser) expandDashedKey(name, def string, quoted bool, span int) (string, int, bool, error) {
+	full := name + "-" + def
+	if i := strings.Index(full, ":-"); i > 0 && validKey(full[:i]) {
+		if v, found := p.lookup(full[:i]); found {
+			if v != "" {
+				return v, span, true, nil
+			}
+			expanded, err := p.expandAll(full[i+2:], quoted)
+			return expanded, span, true, err
+		}
+	}
+	if validKey(full) {
+		if v, found := p.lookup(full); found {
+			return v, span, true, nil
+		}
+	}
+	return "", 0, false, nil
 }
 
 // closingBrace reports the index of the '}' that ends the text after a
@@ -543,4 +580,10 @@ func isDigit(c byte) bool { return '0' <= c && c <= '9' }
 // not allowed first.
 func isVarChar(c byte, first bool) bool {
 	return c == '_' || ('a' <= c && c <= 'z') || ('A' <= c && c <= 'Z') || (!first && isDigit(c))
+}
+
+// isBracedVarChar is isVarChar plus '.', so ${spring.profile} can name a
+// dotted key. '-' is not included: it still introduces a default.
+func isBracedVarChar(c byte, first bool) bool {
+	return isVarChar(c, first) || (!first && c == '.')
 }

@@ -229,9 +229,12 @@ operator. Inside double quotes, `\n`, `\t`, `\r`, `\"`, `\\` and `\$` are
 decoded in that text as well, so `"${MSG:-say \"hi\"}"` contains quotes.
 `\\` before `$` is a literal backslash, and the `$` that follows is expanded.
 A `${...}` reference in a double-quoted value may span lines, the same way
-the quoted value itself can. A variable is looked up among the keys defined
-earlier in the same file, then in the process environment; anything else
-expands to an empty string.
+the quoted value itself can. Inside `${...}`, a name may contain `.`; a
+name may contain `-` when that key is set, so `${dashed-key}` reads
+`dashed-key` rather than treating `key` as a default for `dashed`.
+`${FOO-BAR}` is still `FOO` with default `BAR` when `FOO-BAR` is unset.
+A variable is looked up among the keys defined earlier in the same file,
+then in the process environment; anything else expands to an empty string.
 
 ## Environment
 

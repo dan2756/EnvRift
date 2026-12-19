@@ -219,6 +219,7 @@ func TestLookupLastWins(t *testing.T) {
 
 func TestParseExpand(t *testing.T) {
 	env := map[string]string{"HOME": "/home/me", "EMPTY": ""}
+	env["ENVDIFF_DASHED-KEY"] = "from-env"
 	opts := Options{Expand: true, LookupEnv: func(k string) (string, bool) {
 		v, ok := env[k]
 		return v, ok
@@ -275,6 +276,15 @@ func TestParseExpand(t *testing.T) {
 		{"set value skips the default", "URL=keep\nB=x${URL:-postgres://${MISSING}/app}y", "xkeepy"},
 		{"escaped dollar does not nest", `B=${NOPE:-\${HOST}tail}`, "${HOSTtail}"},
 		{"escaped dollar in default", `B=${NOPE:-cost \$5}`, "cost $5"},
+		{"dotted key", "spring.profile=dev\nB=${spring.profile}", "dev"},
+		{"dotted key with default", "B=${spring.profile:-dev}", "dev"},
+		{"dotted key unset is empty", "B=[${spring.profile}]", "[]"},
+		{"dashed key when set", "dashed-key=secret\nB=${dashed-key}", "secret"},
+		{"dashed key with colon default", "dashed-key=secret\nB=${dashed-key:-fallback}", "secret"},
+		{"empty dashed key uses colon default", "dashed-key=\nB=${dashed-key:-fallback}", "fallback"},
+		{"dashed key from environment", "B=${ENVDIFF_DASHED-KEY}", "from-env"},
+		{"dash default when dashed key unset", "FOO=hello\nB=${FOO-BAR}", "hello"},
+		{"dash default when neither key is set", "B=${NOPE-fallback}", "fallback"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -314,6 +324,7 @@ func TestParseExpandErrors(t *testing.T) {
 		{"newline between name and closing brace", "B=\"${NOPE\n}\"", 1, "invalid variable reference"},
 		{"invalid name", "B=${1A}", 1, "invalid variable reference"},
 		{"empty name", "B=${}", 1, "invalid variable reference"},
+		{"leading dot", "B=${.FOO}", 1, "invalid variable reference"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

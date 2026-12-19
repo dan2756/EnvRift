@@ -373,6 +373,16 @@ func TestRunExpandMultilineQuotedDefault(t *testing.T) {
 	}
 }
 
+func TestRunExpandDottedAndDashedKeys(t *testing.T) {
+	setup(t, map[string]string{
+		"a.env": "spring.profile=dev\ndashed-key=secret\nA=${spring.profile}\nB=${dashed-key}\n",
+		"b.env": "spring.profile=dev\ndashed-key=secret\nA=dev\nB=secret\n",
+	})
+	if code, out, errOut := runCLI("--values", "--expand", "a.env", "b.env"); code != 0 {
+		t.Errorf("dotted and dashed keys: exit %d, want 0\n%s%s", code, out, errOut)
+	}
+}
+
 func TestParseArgsFlagsAnywhere(t *testing.T) {
 	tests := []struct {
 		args   []string

@@ -228,8 +228,10 @@ it; a `:-` that appears later is part of the default text, not another
 operator. Inside double quotes, `\n`, `\t`, `\r`, `\"`, `\\` and `\$` are
 decoded in that text as well, so `"${MSG:-say \"hi\"}"` contains quotes.
 `\\` before `$` is a literal backslash, and the `$` that follows is expanded.
-A variable is looked up among the keys defined earlier in the same file, then
-in the process environment; anything else expands to an empty string.
+A `${...}` reference in a double-quoted value may span lines, the same way
+the quoted value itself can. A variable is looked up among the keys defined
+earlier in the same file, then in the process environment; anything else
+expands to an empty string.
 
 ## Environment
 

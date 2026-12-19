@@ -188,6 +188,19 @@ func TestEntryLinesAfterMultiline(t *testing.T) {
 	}
 }
 
+func TestEntryLinesAfterExpandedMultilineDefault(t *testing.T) {
+	f, err := Options{Expand: true}.Parse("test.env", []byte("A=\"x\n${NOPE:-one\ntwo}\"\nB=2\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := f.Entries[0].Value; got != "x\none\ntwo" {
+		t.Errorf("A = %q, want %q", got, "x\none\ntwo")
+	}
+	if got := f.Entries[1].Line; got != 4 {
+		t.Errorf("B on line %d, want 4", got)
+	}
+}
+
 func TestLookupLastWins(t *testing.T) {
 	f, err := Parse("test.env", []byte("A=1\nB=2\nA=3\n"))
 	if err != nil {
@@ -220,6 +233,8 @@ func TestParseExpand(t *testing.T) {
 		{"bare stops at non-name char", "A=x\nB=$A-$A.$A", "x-x.x"},
 		{"double quoted", "A=x\nB=\"${A} $A\"", "x x"},
 		{"multiline double quoted", "A=x\nB=\"1\n${A}\n2\"", "1\nx\n2"},
+		{"multiline default in double quotes", "B=\"${NOPE:-hello\nworld}\"", "hello\nworld"},
+		{"multiline nested default in double quotes", "HOST=db\nB=\"${URL:-postgres://${HOST}\n/app}\"", "postgres://db\n/app"},
 		{"single quoted untouched", "A=x\nB='${A} $A'", "${A} $A"},
 		{"backtick untouched", "A=x\nB=`$A`", "$A"},
 		{"escaped in double quotes", "A=x\nB=\"\\${A} \\$A\"", "${A} $A"},
@@ -295,6 +310,8 @@ func TestParseExpandErrors(t *testing.T) {
 		{"unterminated", "A=1\nB=${A", 2, "unterminated ${"},
 		{"unterminated in quotes", "B=\"${A\nmore\"", 1, "unterminated ${"},
 		{"quote ends the string before the brace", "B=\"${NOPE:-foo\"}bar\"", 1, "unterminated ${"},
+		{"unquoted reference cannot span lines", "B=${NOPE:-hello\nworld}", 1, "unterminated ${"},
+		{"newline between name and closing brace", "B=\"${NOPE\n}\"", 1, "invalid variable reference"},
 		{"invalid name", "B=${1A}", 1, "invalid variable reference"},
 		{"empty name", "B=${}", 1, "invalid variable reference"},
 	}

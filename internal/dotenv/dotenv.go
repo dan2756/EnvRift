@@ -246,6 +246,9 @@ func (p *parser) quoted(q byte, escapes bool) (string, error) {
 				return "", err
 			}
 			b.WriteString(v)
+			// A ${...} default may span lines; keep the line counter in
+			// step with the source the reference consumed.
+			p.line += strings.Count(p.src[p.pos:p.pos+n], "\n")
 			p.pos += n
 		case c == '\n':
 			b.WriteByte(c)
@@ -426,11 +429,12 @@ func (p *parser) expand(s string, quoted bool) (string, int, error) {
 
 // closingBrace reports the index of the '}' that ends the text after a
 // ${name} or its operator. Nested ${...} groups are part of that text, so
-// their braces don't end the outer reference. A newline ends nothing: the
-// reference is unterminated. In unquoted text '\$' is a literal dollar and
-// starts no group. In double quotes the usual escapes are skipped, so
-// '\\' before '$' is a literal backslash and the reference is real, and an
-// unescaped '"' ends the string before the reference is closed.
+// their braces don't end the outer reference. In unquoted text a newline
+// ends the value, so the reference is unterminated; a double-quoted value
+// may span lines, and so may a ${...} inside it. In unquoted text '\$' is
+// a literal dollar and starts no group. In double quotes the usual escapes
+// are skipped, so '\\' before '$' is a literal backslash and the reference
+// is real, and an unescaped '"' ends the string before the reference is closed.
 func closingBrace(s string, quoted bool) (int, bool) {
 	depth := 0
 	for i := 0; i < len(s); i++ {
@@ -448,7 +452,9 @@ func closingBrace(s string, quoted bool) (int, bool) {
 		case s[i] == '$' && i+1 < len(s) && s[i+1] == '{':
 			depth++
 			i++
-		case s[i] == '\n' || (quoted && s[i] == '"'):
+		case quoted && s[i] == '"':
+			return 0, false
+		case s[i] == '\n' && !quoted:
 			return 0, false
 		case s[i] == '}':
 			if depth == 0 {

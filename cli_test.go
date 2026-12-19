@@ -363,6 +363,16 @@ func TestRunExpand(t *testing.T) {
 	}
 }
 
+func TestRunExpandMultilineQuotedDefault(t *testing.T) {
+	setup(t, map[string]string{
+		"a.env": "MSG=\"${NOPE:-hello\nworld}\"\n",
+		"b.env": "MSG=\"hello\nworld\"\n",
+	})
+	if code, out, errOut := runCLI("--values", "--expand", "a.env", "b.env"); code != 0 {
+		t.Errorf("multiline quoted default: exit %d, want 0\n%s%s", code, out, errOut)
+	}
+}
+
 func TestParseArgsFlagsAnywhere(t *testing.T) {
 	tests := []struct {
 		args   []string

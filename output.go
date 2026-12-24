@@ -238,18 +238,32 @@ func mask(v string) string {
 // Combining marks and other zero-width characters take none. East Asian
 // wide and fullwidth characters take two. U+FE0F (emoji presentation)
 // widens a narrow base to two columns, and a Fitzpatrick modifier takes
-// no extra column after a base character.
+// no extra column after a base character. A ZWJ sequence after a wide
+// character is one cluster and stays two columns, so 👨‍💻 matches 🚀.
 func displayWidth(s string) int {
 	n := 0
 	prev := 0
+	zwj := false
 	for _, r := range s {
+		if r == 0x200D {
+			zwj = prev == 2
+			continue
+		}
+		if zwj {
+			zwj = false
+			// The next emoji, selector, or skin tone continues the cluster.
+			if r == 0xFE0F || isSkinTone(r) || unicode.Is(wide, r) {
+				prev = 2
+				continue
+			}
+		}
 		switch {
 		case r == 0xFE0F:
 			if prev == 1 {
 				n++
 				prev = 2
 			}
-		case r >= 0x1F3FB && r <= 0x1F3FF:
+		case isSkinTone(r):
 			if prev == 0 {
 				n += 2
 				prev = 2
@@ -264,6 +278,10 @@ func displayWidth(s string) int {
 		}
 	}
 	return n
+}
+
+func isSkinTone(r rune) bool {
+	return r >= 0x1F3FB && r <= 0x1F3FF
 }
 
 // combiningJamo are the medial vowels and final consonants of

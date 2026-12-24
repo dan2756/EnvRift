@@ -486,6 +486,7 @@ func TestRunMatrixWideNames(t *testing.T) {
 		"ref.env":            "A=1\nB=1\n",
 		"🚀.env":              "A=1\n",
 		"z.env":              "B=1\n",
+		"👨‍💻.env":            "A=1\n",
 	})
 	tests := []struct {
 		files []string
@@ -502,6 +503,11 @@ func TestRunMatrixWideNames(t *testing.T) {
 		// 🚀 is width 2, so the column after it lines up with z.env.
 		{[]string{"ref.env", "🚀.env", "z.env"}, "" +
 			"KEY  ref.env  🚀.env  z.env\n" +
+			"A    ✓        ✓       -\n" +
+			"B    ✓        -       ✓\n"},
+		// A ZWJ sequence is one wide glyph, same as a single emoji.
+		{[]string{"ref.env", "👨‍💻.env", "z.env"}, "" +
+			"KEY  ref.env  👨‍💻.env  z.env\n" +
 			"A    ✓        ✓       -\n" +
 			"B    ✓        -       ✓\n"},
 	}
@@ -539,6 +545,12 @@ func TestDisplayWidth(t *testing.T) {
 		{"👋🏻", 2},         // skin tone shares the base emoji's columns
 		{"🇺🇸", 2},         // a flag is two regional indicators, one column each
 		{"\U00017000", 2}, // Tangut, outside the old wcwidth blocks
+		{"👨‍💻", 2},        // ZWJ sequence is one wide glyph
+		{"🏳️‍🌈", 2},
+		{"👨‍👩‍👧‍👦", 2},
+		{"❤️‍🔥", 2},
+		{"👨🏻‍💻", 2},     // skin tone then ZWJ still one cluster
+		{"a\u200db", 2}, // ZWJ between narrow letters does not join them
 	}
 	for _, tt := range tests {
 		if got := displayWidth(tt.in); got != tt.want {
